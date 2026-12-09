@@ -122,3 +122,72 @@ Possible future improvements include:
 ## Disclaimer
 
 This application is intended to provide informational support for plant identification and learning. It should not be used as the sole basis for pesticide selection, herbicide application, or other agricultural decisions. Always verify the identification and follow local agricultural guidance and product-label instructions before taking action.
+
+## Dataset Information
+
+This project uses separate datasets for plant species classification and plant/non-plant image validation.
+
+### 1. Plant Species Dataset
+
+- Dataset: Plant Seedlings Dataset V2
+- Contains images belonging to 12 plant species.
+- Includes 3 crop classes and 9 weed classes.
+- Used to train the species classification model.
+
+### 2. Plant and Non-Plant Validation Dataset
+
+This dataset is used to distinguish plant images from non-plant images.
+
+- Plant images are organized into species folders.
+- Non-plant images are obtained using the CIFAR-10 dataset.
+- Used to train the validation model.
+
+### 3. Dataset Availability
+
+The complete datasets are not included in this GitHub repository because of their large storage requirements (approximately 3.25 GB combined).
+
+Users who want to retrain the models must download and prepare the datasets separately.
+
+### 4. Required Dataset Structure
+
+```text
+project/
+│
+├── dataset/
+│   ├── Black-grass/
+│   ├── Charlock/
+│   ├── Cleavers/
+│   ├── Common Chickweed/
+│   ├── Common wheat/
+│   ├── Fat Hen/
+│   ├── Loose Silky-bent/
+│   ├── Maize/
+│   ├── Scentless Mayweed/
+│   ├── Shepherd's Purse/
+│   ├── Small-flowered Cranesbill/
+│   └── Sugar beet/
+│
+├── validation_dataset/
+│   ├── plant/
+│   └── non_plant/
+```
+
+### 5. Model Training
+
+After preparing the required datasets, run the following commands:
+
+Train the species classification model:
+
+```bash
+python train_species.py
+```
+
+Train the plant/non-plant validation model:
+
+```bash
+python train_validation.py
+```
+
+The trained models are saved as `.keras` files.
+
+**Note:** Pre-trained models are already included in this repository. Therefore, users can run the application without downloading the training datasets or retraining the models.
