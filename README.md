@@ -1,63 +1,124 @@
 # 🌱 AI-Based Crop and Weed Species Detection
 
-## About Project
-This project uses Deep Learning and Convolutional Neural Networks (CNN) to identify crop and weed species from plant images.
+An AI-powered plant identification application that uses Deep Learning and Convolutional Neural Networks (CNN) to identify selected crop and weed species from images.
 
-Users can upload a plant image and get the predicted species, crop/weed classification, confidence score, and relevant precautions.
+The application provides an image-upload option and a live-camera option. It first checks whether the submitted image is likely to contain a plant. If the image passes this check, the species model predicts the plant class and displays the crop/weed category, confidence score, and relevant agricultural guidance.
 
 ## Features
-- Identifies 12 plant species.
-- Classifies plants as crops or weeds.
-- Displays prediction confidence.
-- Provides crop precautions and weed control methods.
-- Includes herbicide safety instructions.
-- Simple and user-friendly Streamlit interface.
+
+- **12-species identification** using a CNN-based model.
+- **Crop and weed classification** based on the predicted species.
+- **Image upload** from a device.
+- **Live camera capture** through the Streamlit interface.
+- **Non-plant image screening** using a separate binary validation model.
+- **Confidence score** for the predicted species.
+- **Prediction score breakdown** for all 12 classes.
+- **Agricultural guidance**, including general precautions and weed-control information.
+- **Herbicide safety information** and a usage disclaimer.
+- **Streamlit web interface** with a simple, user-friendly layout.
+
+## Supported Species
+
+### Crops
+1. Common wheat
+2. Maize
+3. Sugar beet
+
+### Weeds
+1. Black-grass
+2. Charlock
+3. Cleavers
+4. Common Chickweed
+5. Fat Hen
+6. Loose Silky-bent
+7. Scentless Mayweed
+8. Shepherd's Purse
+9. Small-flowered Cranesbill
 
 ## Dataset
-**Plant Seedlings Dataset V2**
 
-Source: [Kaggle Dataset](https://www.kaggle.com/datasets/vbookshelf/v2-plant-seedlings-dataset)
+The species-classification model is based on the **Plant Seedlings Dataset V2**, containing images from 12 plant classes.
 
-- 3 Crop Classes
-- 9 Weed Classes
-- Training and Validation Split: 80:20
+Dataset source: [Plant Seedlings Dataset V2 on Kaggle](https://www.kaggle.com/datasets/vbookshelf/v2-plant-seedlings-dataset)
+
+The species dataset is divided into training and validation subsets during model training. A separate validation dataset is used to train the plant/non-plant screening model.
+
+> Note: The non-plant screening model is an initial filter, not a guarantee that every possible non-plant image will be rejected. Model predictions can also be incorrect, especially for visually similar species or images that differ from the training data.
 
 ## Technologies Used
+
 - Python
-- TensorFlow / Keras
-- CNN
+- TensorFlow and Keras
+- Convolutional Neural Network (CNN)
 - Streamlit
 - NumPy
 - Pillow (PIL)
 
-## Model
-A CNN-based deep learning model trained for 25 epochs to classify 12 plant species.
+## Project Files
 
-## How to Run
+Keep the following files and folders in the same project directory:
 
-Install dependencies:
+```text
+project-folder/
+├── app.py
+├── weed_info.py
+├── species_model.keras
+├── species_class_names.json
+├── validation_model.keras
+├── validation_class_names.json
+├── dataset/
+├── validation_dataset/
+└── README.md
+```
+
+The application requires `weed_info.py` and both trained model files (`species_model.keras` and `validation_model.keras`) to run. The class-name JSON files should also be kept with the models.
+
+## Installation
+
+1. Install Python (the project was tested with Python 3.12).
+2. Open a terminal in the project directory.
+3. Install the required packages:
 
 ```bash
 pip install streamlit tensorflow numpy pillow
 ```
 
-Run the application:
+## Run the Application
+
+From the project directory, run:
 
 ```bash
-streamlit run app.py
+py -3.12 -m streamlit run app.py
 ```
 
-## Future Scope
-- Improve model accuracy.
-- Add more plant species.
-- Provide detailed species-specific precautions.
-- Develop a mobile application.
+Streamlit will provide a local address in the terminal. Open that address in a browser to use the application.
+
+## How to Use
+
+1. Open the application.
+2. Choose **Upload Image** or **Live Camera**.
+3. Upload or capture a clear image of a single plant.
+4. Select the identification button.
+5. View the predicted species, crop/weed category, confidence score, and available guidance.
+6. If the submitted image is not recognized as a plant, the application displays a message asking for another image.
+
+For better results, use a clear, well-lit image in which the plant is visible and occupies a reasonable part of the frame.
+
+## Limitations and Future Improvements
+
+- The model currently supports only the 12 species listed above.
+- Similar-looking plants may be confused by the model.
+- Prediction confidence is not a guarantee of correctness.
+- The plant/non-plant screening model may not reject every unrelated image.
+- Detailed species-specific guidance is not available for every supported weed; general guidance may be shown where detailed information is unavailable.
+
+Possible future improvements include:
+- Expanding the dataset with accurately labelled images.
+- Improving model accuracy and testing on more real-world images.
+- Adding more crop and weed species.
+- Adding more verified species-specific agricultural information.
+- Optimizing the application for mobile devices.
 
 ## Disclaimer
-This project is developed for educational purposes. Predictions should be verified before making agricultural decisions.
 
----
-
-**Developed as an academic project**  
-Department of Artificial Intelligence and Data Science  
-Chameli Devi Group of Institutions, Indore
+This application is intended to provide informational support for plant identification and learning. It should not be used as the sole basis for pesticide selection, herbicide application, or other agricultural decisions. Always verify the identification and follow local agricultural guidance and product-label instructions before taking action.

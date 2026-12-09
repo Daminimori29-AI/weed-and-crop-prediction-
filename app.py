@@ -2,6 +2,8 @@ import streamlit as st
 import tensorflow as tf
 import numpy as np
 import json
+import hashlib
+
 from PIL import Image
 from pathlib import Path
 
@@ -13,20 +15,74 @@ from weed_info import (
     DISCLAIMER
 )
 
+
+# ---------------- PAGE CONFIG ----------------
+
 st.set_page_config(
-    page_title="AI Crop and Weed Detection",
+    page_title="AI Crop & Weed Detection",
     page_icon="🌱",
     layout="wide"
 )
 
 BASE_DIR = Path(__file__).resolve().parent
+
 CONFIDENCE_THRESHOLD = 0.60
 
-CROPS = ["Common wheat", "Maize", "Sugar beet"]
+CROPS = [
+    "Common wheat",
+    "Maize",
+    "Sugar beet"
+]
 
+
+# ---------------- CUSTOM THEME ----------------
+
+st.markdown("""
+<style>
+
+.stApp {
+    background-color: #f4f8f3;
+}
+
+.block-container {
+    max-width: 1200px;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+}
+
+h1, h2, h3 {
+    color: #174d2b;
+}
+
+div.stButton > button {
+    background-color: #228b50;
+    color: white;
+    border-radius: 10px;
+    border: none;
+    font-weight: bold;
+    min-height: 45px;
+}
+
+div.stButton > button:hover {
+    background-color: #14532d;
+    color: white;
+}
+
+section[data-testid="stFileUploader"] {
+    background-color: white;
+    padding: 12px;
+    border-radius: 12px;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# ---------------- LOAD MODEL ----------------
 
 @st.cache_resource
 def load_model():
+
     return tf.keras.models.load_model(
         BASE_DIR / "species_model.keras"
     )
@@ -34,35 +90,81 @@ def load_model():
 
 model = load_model()
 
-with open(BASE_DIR / "species_class_names.json", "r") as f:
+@st.cache_resource
+def load_validation_model():
+    return tf.keras.models.load_model(
+        BASE_DIR / "validation_model.keras"
+    )
+
+validation_model = load_validation_model()
+
+
+with open(
+    BASE_DIR / "species_class_names.json",
+    "r"
+) as f:
+
     class_names = json.load(f)
 
 
+# ---------------- FUNCTIONS ----------------
+
 def show_list(title, items):
-    st.markdown(f"### {title}")
+
+    st.subheader(title)
+
     for item in items:
         st.markdown(f"- {item}")
 
 
 def show_weed_details(species):
+
     if species in WEEDS:
+
         info = WEEDS[species]
 
         st.subheader(info["common_name"])
-        st.write("Hindi Name:", info["hindi_name"])
-        st.write("Scientific Name:", info["scientific_name"])
-        st.write("Risk Level:", info["risk"])
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            st.write(
+                "**Hindi Name:**",
+                info["hindi_name"]
+            )
+
+            st.write(
+                "**Scientific Name:**",
+                info["scientific_name"]
+            )
+
+        with col2:
+
+            st.write(
+                "**Risk Level:**",
+                info["risk"]
+            )
+
         st.write(info["description"])
 
         st.warning(info["health_hazard"])
 
-        show_list("🛡️ Precautions", info["precautions"])
-        show_list("🧰 Control Methods", info["control"])
+        show_list(
+            "🛡️ Precautions",
+            info["precautions"]
+        )
+
+        show_list(
+            "🧰 Control Methods",
+            info["control"]
+        )
 
     else:
+
         st.info(
-            "Species identified. General weed precautions "
-            "and control methods are provided below."
+            "General precautions and control methods "
+            "for the identified weed."
         )
 
         show_list(
@@ -76,86 +178,241 @@ def show_weed_details(species):
         )
 
 
-st.title("🌱 AI-Based Crop and Weed Species Detection")
+def predict_plant(image):
+
+    img = image.resize((64, 64))
+
+    img_array = np.array(
+        img,
+        dtype=np.float32
+    )
+
+    img_array = np.expand_dims(
+        img_array,
+        axis=0
+    )
+
+    prediction = model.predict(
+        img_array,
+        verbose=0
+    )[0]
+
+    predicted_index = np.argmax(prediction)
+
+    species = class_names[predicted_index]
+
+    confidence = float(
+        prediction[predicted_index]
+    )
+
+    return species, confidence, prediction
+def check_plant(image):
+    img = image.resize((64, 64))
+    img_array = np.array(img, dtype=np.float32)
+    img_array = np.expand_dims(img_array, axis=0)
+
+    probability = float(
+        validation_model.predict(img_array, verbose=0)[0][0]
+    )
+
+    return probability
+
+
+# ---------------- HEADER ----------------
+
+st.title("🌱 AI Crop & Weed Detection")
 
 st.write(
-    "Upload a plant image to identify its species "
-    "using a CNN-based deep learning model."
+    "An intelligent plant identification system "
+    "powered by Deep Learning and CNN."
+)
+
+st.caption(
+    "Identify plant species, classify crops and weeds, "
+    "and explore useful agricultural information."
 )
 
 st.divider()
 
-uploaded_file = st.file_uploader(
-    "Upload Plant Image",
-    type=["jpg", "jpeg", "png"]
+
+# ---------------- DETECTION SECTION ----------------
+
+st.header("🔍 Plant Detection")
+
+st.write(
+    "Choose how you want to provide the plant image."
 )
 
-if uploaded_file is not None:
+input_mode = st.radio(
+    "Select Image Source",
+    [
+        "📁 Upload Image",
+        "📷 Live Camera"
+    ],
+    horizontal=True
+)
 
-    image = Image.open(uploaded_file).convert("RGB")
 
-    st.image(
-        image,
-        caption="Uploaded Plant Image",
-        use_container_width=True
+uploaded_image = None
+
+
+# ---------------- IMAGE UPLOAD ----------------
+
+if input_mode == "📁 Upload Image":
+
+    uploaded_image = st.file_uploader(
+        "Choose a plant image",
+        type=["jpg", "jpeg", "png"],
+        key="plant_uploader"
     )
 
-    if st.button("🔍 Identify Plant"):
 
-        img = image.resize((64, 64))
+# ---------------- LIVE CAMERA ----------------
 
-        img_array = np.array(
-            img,
-            dtype=np.float32
+elif input_mode == "📷 Live Camera":
+
+    st.info(
+        "Allow camera permission when your browser asks for it."
+    )
+
+    uploaded_image = st.camera_input(
+        "Capture Plant Image",
+        key="plant_camera"
+    )
+
+
+# ---------------- IMAGE PREVIEW ----------------
+
+if uploaded_image is not None:
+
+    image_bytes = uploaded_image.getvalue()
+
+    image_signature = hashlib.sha256(
+        image_bytes
+    ).hexdigest()
+
+    current_signature = (
+        input_mode,
+        image_signature
+    )
+
+    if st.session_state.get("image_signature") != current_signature:
+
+        st.session_state.pop("result", None)
+
+        st.session_state["image_signature"] = current_signature
+
+    image = Image.open(uploaded_image).convert("RGB")
+
+    st.divider()
+
+    st.subheader("🖼️ Selected Plant Image")
+
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+
+        st.image(
+            image,
+            caption="Plant Image",
+            use_container_width=True
         )
 
-        img_array = np.expand_dims(
-            img_array,
-            axis=0
+    with col2:
+
+        st.subheader("Ready for Detection")
+
+        st.write(
+            "Your image is ready. Click the button "
+            "below to identify the plant."
         )
 
-        prediction = model.predict(
-            img_array,
-            verbose=0
-        )[0]
+        if st.button(
+            "🌱 Identify Plant",
+            use_container_width=True
+        ):
 
-        predicted_index = np.argmax(prediction)
+            with st.spinner("Analyzing plant image..."):
 
-        species = class_names[predicted_index]
+                plant_probability = check_plant(image)
 
-        confidence = float(
-            prediction[predicted_index]
+                if plant_probability < 0.5:
+                    st.session_state["result"] = {
+                        "is_plant": False
+                    }
+
+                else:
+                    species, confidence, prediction = predict_plant(image)
+
+                    st.session_state["result"] = {
+                        "is_plant": True,
+                        "species": species,
+                        "confidence": confidence,
+                        "predictions": prediction
+                    }
+# ---------------- DETECTION RESULTS ----------------
+
+result = st.session_state.get("result")
+
+if result is not None:
+
+    st.divider()
+
+    st.header("📊 Detection Results")
+
+    if not result.get("is_plant", True):
+
+        st.error(
+            "❌ This is not a plant/crop/weed image. "
+            "Please upload another photo."
         )
 
-        st.session_state["result"] = {
-            "species": species,
-            "confidence": confidence,
-            "predictions": prediction
-        }
-
-    result = st.session_state.get("result")
-
-    if result:
+    else:
 
         species = result["species"]
         confidence = result["confidence"]
-
-        st.divider()
+        prediction = result["predictions"]
 
         if confidence < CONFIDENCE_THRESHOLD:
 
             st.warning(
-                f"Uncertain Prediction: {confidence*100:.2f}%. "
+                f"Uncertain Prediction: {confidence * 100:.2f}%. "
                 "Please upload a clearer plant image."
             )
 
-        elif species in CROPS:
+        else:
 
-            st.success(f"🌾 Crop Detected: {species}")
+            col1, col2 = st.columns(2)
 
-            st.metric(
-                "Confidence",
-                f"{confidence*100:.2f}%"
+            with col1:
+
+                if species in CROPS:
+                    st.success("🌾 CROP DETECTED")
+                else:
+                    st.error("🌿 WEED DETECTED")
+
+                st.subheader(species)
+                st.caption("Predicted Plant Species")
+
+            with col2:
+
+                st.metric(
+                    "Model Confidence",
+                    f"{confidence * 100:.2f}%"
+                )
+
+                st.progress(confidence)
+
+            st.divider()
+
+# ---------------- CROP INFORMATION ----------------
+
+        if species in CROPS:
+
+            st.header("🌾 Crop Information")
+
+            st.success(
+                f"{species} has been identified as a crop."
             )
 
             show_list(
@@ -163,41 +420,47 @@ if uploaded_file is not None:
                 GENERIC_CROP["precautions"]
             )
 
+ # ---------------- WEED INFORMATION ----------------
+
         else:
 
-            if species in WEEDS:
-                st.error(
-                    f"🌿 Weed Detected: "
-                    f"{WEEDS[species]['common_name']}"
-                )
-            else:
-                st.error(f"🌿 Weed Detected: {species}")
-
-            st.metric(
-                "Confidence",
-                f"{confidence*100:.2f}%"
-            )
+            st.header("🌿 Weed Information")
 
             show_weed_details(species)
 
-            with st.expander("🧪 Herbicide Safety Instructions"):
+            with st.expander(
+                "🧪 Herbicide Safety Instructions"
+            ):
 
                 for tip in HERBICIDE_SAFETY:
+
                     st.markdown(f"- {tip}")
 
         st.caption(DISCLAIMER)
 
+# ---------------- PREDICTION SCORES ----------------
+       
+
         st.divider()
 
-        st.subheader("Prediction Details")
+        with st.expander("📈 View All Prediction Scores"):
 
-        for i, score in enumerate(result["predictions"]):
-            st.write(
-                f"{class_names[i]}: {score*100:.2f}%"
-            )
+            for i, score in enumerate(prediction):
+
+                st.write(
+                    f"**{class_names[i]}:** "
+                    f"{score * 100:.2f}%"
+                )
+
+                st.progress(float(score))
+
+
+# ---------------- FOOTER ----------------
 
 st.divider()
 
-st.caption(
-    "Weed Detection using Convolutional Neural Network (CNN)"
-)
+st.caption("🌱 Smart Plant Identification & Weed Management")
+
+st.caption("Identify plants. Understand weeds. Protect crops.")
+
+# py -3.12 -m streamlit run app.py
