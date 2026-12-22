@@ -1,3 +1,13 @@
+# AgriVision AI — See the plant. Understand the field.
+
+**Live Demo:** https://sahuvanshika308-web.github.io/agrivision-ai/
+
+AI & Data Science | Group Minor Project
+
+AgriVision AI identifies crop and weed species from plant photos using a CNN model trained on the Plant Seedlings dataset (12 species, 5,538 images extracted: train 3,878 / validation 830 / test 830, CC BY-SA 4.0). It includes a fake/artificial-plant check before species identification, a plant library, analytics, Kisan Mitra voice assistant (Hindi/English/Hinglish) and Easy Mode for low-literacy users. The demo runs in the browser, no login needed.
+
+Note: predictions can be wrong for plants outside the 12 trained species or photos very different from training data.
+
 # 🌱 AI-Based Crop and Weed Species Detection
 
 An AI-powered plant identification application that uses Deep Learning and Convolutional Neural Networks (CNN) to identify selected crop and weed species from images.
